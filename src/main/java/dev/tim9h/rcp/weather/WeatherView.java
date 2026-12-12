@@ -35,6 +35,7 @@ import dev.tim9h.rcp.weather.bean.WeatherBean;
 import dev.tim9h.rcp.weather.pane.CurrentWeatherPane;
 import dev.tim9h.rcp.weather.pane.ForecastPane;
 import dev.tim9h.rcp.weather.service.WeatherService;
+import dev.tim9h.rcp.weather.util.WeatherIcons;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -131,6 +132,7 @@ public class WeatherView implements Plugin {
 			thread.setDaemon(true);
 			return thread;
 		});
+		weatherExecutor.execute(WeatherIcons::preload);
 		scheduler.scheduleAtFixedRate(this::updateWeatherData, 0, REFRESH_INTERVAL_MINUTES, TimeUnit.MINUTES);
 	}
 
@@ -149,8 +151,7 @@ public class WeatherView implements Plugin {
 		} else {
 			showCurrentWeatherPanel();
 		}
-		btnSwap.setOnAction(_ -> eventManager
-				.post(new Event(WEATHER, contentPane.getChildren().contains(forecastPane) ? CURRENT : FORECAST)));
+		btnSwap.setOnAction(_ -> eventManager.post(new Event(WEATHER, forecastPane.isVisible() ? CURRENT : FORECAST)));
 		var buttonPane = new StackPane(btnSwap);
 		buttonPane.setPickOnBounds(false);
 		StackPane.setAlignment(btnSwap, Pos.CENTER_RIGHT);
@@ -239,13 +240,24 @@ public class WeatherView implements Plugin {
 	}
 
 	private void showCurrentWeatherPanel() {
-		contentPane.getChildren().setAll(currentWeatherPane);
+		setPaneShown(currentWeatherPane, true);
+		setPaneShown(forecastPane, false);
 		setSwapIcon(calendarMonthIcon);
 	}
 
 	private void showWeatherForecastPanel() {
-		contentPane.getChildren().setAll(forecastPane);
+		setPaneShown(currentWeatherPane, false);
+		setPaneShown(forecastPane, true);
 		setSwapIcon(calendarTodayIcon);
+	}
+
+	// Both panes stay in the scene graph so skins, CSS and icons are built up front
+	private void setPaneShown(Node pane, boolean shown) {
+		if (!contentPane.getChildren().contains(pane)) {
+			contentPane.getChildren().add(pane);
+		}
+		pane.setVisible(shown);
+		pane.setManaged(shown);
 	}
 
 	private void setSwapIcon(SVGPath icon) {
